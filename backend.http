@@ -1,0 +1,29 @@
+@backend_HostAddress = http://localhost:5028
+
+### Store listing (defaults: page 1, id order, 9 per page)
+GET {{backend_HostAddress}}/api/products
+Accept: application/json
+
+### Filtered + sorted
+GET {{backend_HostAddress}}/api/products?search=cake&categoryId=1&minPrice=10&maxPrice=200&tagIds=1&tagIds=2&sort=low_to_high&page=1
+Accept: application/json
+
+### Invalid sort -> 400
+GET {{backend_HostAddress}}/api/products?sort=cheapest
+Accept: application/json
+
+### Invalid number -> 400
+GET {{backend_HostAddress}}/api/products?minPrice=abc
+Accept: application/json
+
+### Filter options
+GET {{backend_HostAddress}}/api/categories
+Accept: application/json
+
+###
+GET {{backend_HostAddress}}/api/tags
+Accept: application/json
+
+### Home page sections
+GET {{backend_HostAddress}}/api/special-menus
+Accept: application/json
