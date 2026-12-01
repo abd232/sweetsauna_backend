@@ -1,5 +1,6 @@
 using backend.Common;
 using backend.Data;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 
@@ -17,7 +18,10 @@ builder.Services.AddDbContext<AppDbContext>(options => options
     .UseNpgsql(connectionString)
     .UseSnakeCaseNamingConvention());
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+    // Validation error keys use the JSON (camelCase) names, e.g. "arabicName", so the admin form can
+    // show each message under its field.
+    options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()));
 builder.Services.AddProblemDetails();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -28,6 +32,11 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(allowedOrigins)
     .AllowAnyHeader()
     .AllowAnyMethod()));
+
+// Product images live here (same layout as Django's MEDIA_ROOT); ImageStorage saves admin uploads into it.
+var mediaRoot = Path.GetFullPath(
+    builder.Configuration["Media:RootPath"] ?? "media", builder.Environment.ContentRootPath);
+builder.Services.AddSingleton(new ImageStorage(mediaRoot));
 
 var app = builder.Build();
 
@@ -43,8 +52,6 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 // Product images, served the same way Django served MEDIA_URL.
-var mediaRoot = Path.GetFullPath(
-    builder.Configuration["Media:RootPath"] ?? "media", builder.Environment.ContentRootPath);
 Directory.CreateDirectory(mediaRoot);
 app.UseStaticFiles(new StaticFileOptions
 {

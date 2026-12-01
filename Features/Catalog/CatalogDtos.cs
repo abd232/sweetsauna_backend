@@ -1,6 +1,17 @@
 namespace backend.Features.Catalog;
 
-public sealed record ProductCardDto(long Id, string Name, string? ArabicName, decimal Price, string? ImageUrl);
+/// <summary>
+/// A product as shown on the shop's cards. DiscountPercentage/DiscountedPrice are null when the product
+/// has no discount; otherwise they come from the biggest discount linked to it (see ProductCards.Create).
+/// </summary>
+public sealed record ProductCardDto(
+    long Id,
+    string Name,
+    string? ArabicName,
+    decimal Price,
+    string? ImageUrl,
+    decimal? DiscountPercentage,
+    decimal? DiscountedPrice);
 
 public sealed record CategoryDto(long Id, string Name, string? ArabicName, string Description);
 
