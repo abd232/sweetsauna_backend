@@ -1,6 +1,7 @@
 using backend.Common;
 using backend.Data;
 using backend.Features.Auth;
+using backend.Features.Customers;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -21,6 +22,8 @@ builder.Services.AddDbContext<AppDbContext>(options => options
 
 // Login, 2FA, session cookies, admin policy, CSRF, rate limiting — see Features/Auth/AuthSetup.cs.
 builder.Services.AddAppAuth();
+// Customer sign-in with phone + SMS code, remembered devices — see Features/Customers/CustomerAuth.cs.
+builder.Services.AddCustomerAuth(builder.Configuration, builder.Environment);
 
 builder.Services.AddControllers(options =>
 {

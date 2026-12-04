@@ -22,6 +22,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProductSpecialMenu> ProductSpecialMenus => Set<ProductSpecialMenu>();
     public DbSet<ProductDiscount> ProductDiscounts => Set<ProductDiscount>();
 
+    // Customers, cart and orders
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerDevice> CustomerDevices => Set<CustomerDevice>();
+    public DbSet<PhoneVerification> PhoneVerifications => Set<PhoneVerification>();
+    public DbSet<BlockedPhoneNumber> BlockedPhoneNumbers => Set<BlockedPhoneNumber>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder); // Identity tables

@@ -45,7 +45,9 @@ public class AuthController(
     [HttpGet("csrf")]
     public IActionResult Csrf()
     {
-        var tokens = antiforgery.GetAndStoreTokens(HttpContext);
+        AntiforgeryTokenSet tokens;
+        using (AnonymousScope.For(HttpContext)) // not tied to the signed-in user (see CsrfValidationFilter)
+            tokens = antiforgery.GetAndStoreTokens(HttpContext);
         Response.Cookies.Append(AuthSetup.CsrfCookie, tokens.RequestToken!, new CookieOptions
         {
             HttpOnly = false, // the frontend must read it to send it back in the header

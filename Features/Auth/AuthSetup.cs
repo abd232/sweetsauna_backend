@@ -103,6 +103,12 @@ public static class AuthSetup
             options.AddPolicy(LoginRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
+
+            // Customer phone / SMS-code endpoints: 10 per minute per IP. The hourly SMS limits
+            // (3 per number, 10 per IP) are checked in CustomersController against the database.
+            options.AddPolicy(Customers.CustomerAuth.SmsRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
         });
 
         return services;
