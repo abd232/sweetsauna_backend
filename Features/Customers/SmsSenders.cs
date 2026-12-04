@@ -29,7 +29,9 @@ public sealed class MoceanSmsSender(HttpClient http, IConfiguration config, ILog
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["mocean-from"] = config["Mocean:From"] ?? "SweetSauna",
-                ["mocean-to"] = internationalNumber,
+                // internationalNumber already has the country code (972 or 970, see
+                // PhoneNumbers.ToInternational), so only the "+" is added: "+972501234567".
+                ["mocean-to"] = "+" + internationalNumber,
                 ["mocean-text"] = text,
                 ["mocean-charset"] = "UTF-8", // Arabic → sent as Unicode automatically
                 ["mocean-resp-format"] = "json",

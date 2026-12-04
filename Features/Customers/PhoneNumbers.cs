@@ -26,14 +26,12 @@ public static partial class PhoneNumbers
     }
 
     /// <summary>
-    /// The number with country code for sending SMS (no "+"), e.g. "972501234567".
-    /// Palestinian operators (Jawwal 059, Ooredoo 056) use +970; other 05X numbers use +972.
+    /// The number with country code for sending SMS (no "+"):
+    ///   Palestinian 059 / 056 → 970, e.g. "0593077392" → "970593077392"
+    ///   Israeli (every other 05X) → 972, e.g. "0501234567" → "972501234567"
     /// </summary>
-    public static string ToInternational(string normalized)
-    {
-        var country = normalized.StartsWith("059") || normalized.StartsWith("056") ? "970" : "972";
-        return country + normalized[1..];
-    }
+    public static string ToInternational(string normalized) =>
+        (normalized.StartsWith("059") || normalized.StartsWith("056") ? "970" : "972") + normalized[1..];
 
     [GeneratedRegex(@"\D")]
     private static partial Regex NonDigits();
