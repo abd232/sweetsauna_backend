@@ -7,11 +7,10 @@ namespace backend.Features.Admin;
 
 /// <summary>
 /// Admin CRUD for special menus (home page product rows), including which products are in each.
-/// NOTE: no auth yet — restrict to admins before going live.
+/// Admins only (AdminControllerBase).
 /// </summary>
-[ApiController]
 [Route("api/admin/special-menus")]
-public class AdminSpecialMenusController(AppDbContext db) : ControllerBase
+public class AdminSpecialMenusController(AppDbContext db) : AdminControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminSpecialMenuDto>> List(CancellationToken ct)

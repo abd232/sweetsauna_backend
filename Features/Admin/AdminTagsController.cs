@@ -7,11 +7,10 @@ namespace backend.Features.Admin;
 
 /// <summary>
 /// Admin CRUD for tags. Deleting a tag unlinks it from its products (cascade).
-/// NOTE: no auth yet — restrict to admins before going live.
+/// Admins only (AdminControllerBase).
 /// </summary>
-[ApiController]
 [Route("api/admin/tags")]
-public class AdminTagsController(AppDbContext db) : ControllerBase
+public class AdminTagsController(AppDbContext db) : AdminControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminTagDto>> List(CancellationToken ct) =>

@@ -8,11 +8,10 @@ namespace backend.Features.Admin;
 /// <summary>
 /// Admin CRUD for discounts, including which products they apply to (the dual listbox).
 /// The shop shows the biggest discount linked to a product (see Catalog/ProductCards.cs).
-/// NOTE: no auth yet — restrict to admins before going live.
+/// Admins only (AdminControllerBase).
 /// </summary>
-[ApiController]
 [Route("api/admin/discounts")]
-public class AdminDiscountsController(AppDbContext db) : ControllerBase
+public class AdminDiscountsController(AppDbContext db) : AdminControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminDiscountDto>> List(CancellationToken ct)

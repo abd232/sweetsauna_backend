@@ -7,11 +7,10 @@ namespace backend.Features.Admin;
 
 /// <summary>
 /// Admin CRUD for categories. Deleting a category unlinks it from its products (cascade);
-/// the products themselves stay. NOTE: no auth yet — restrict to admins before going live.
+/// the products themselves stay. Admins only (AdminControllerBase).
 /// </summary>
-[ApiController]
 [Route("api/admin/categories")]
-public class AdminCategoriesController(AppDbContext db) : ControllerBase
+public class AdminCategoriesController(AppDbContext db) : AdminControllerBase
 {
     [HttpGet]
     public async Task<IReadOnlyList<AdminCategoryDto>> List(CancellationToken ct) =>

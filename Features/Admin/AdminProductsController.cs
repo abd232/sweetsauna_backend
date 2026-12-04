@@ -9,11 +9,10 @@ namespace backend.Features.Admin;
 /// <summary>
 /// Admin CRUD for products, including their links (categories, tags, special menus, discounts)
 /// and their image.
-/// NOTE: no auth yet — must be restricted to admins before going live.
+/// Admins only (AdminControllerBase).
 /// </summary>
-[ApiController]
 [Route("api/admin/products")]
-public class AdminProductsController(AppDbContext db, ImageStorage images) : ControllerBase
+public class AdminProductsController(AppDbContext db, ImageStorage images) : AdminControllerBase
 {
     /// <summary>All products (the shop is small, so no paging; the admin searches client-side).</summary>
     [HttpGet]
