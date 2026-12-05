@@ -32,11 +32,15 @@ public class ProductsController(AppDbContext db) : ControllerBase
             .ApplySort(query.Sort)
             .Skip((page - 1) * ProductQuery.PageSize)
             .Take(ProductQuery.PageSize)
-            .Select(p => new { p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath })
+            .Select(p => new
+            {
+                p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath,
+                MaxDiscount = p.Discounts.Max(d => (decimal?)d.Discount.Percentage),
+            })
             .ToListAsync(ct);
 
         var items = rows
-            .Select(p => new ProductCardDto(p.Id, p.Name, p.ArabicName, p.Price, MediaUrls.ToUrl(p.ImagePath)))
+            .Select(p => ProductCards.Create(p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath, p.MaxDiscount))
             .ToList();
 
         return new PagedResponse<ProductCardDto>(items, page, ProductQuery.PageSize, totalCount, totalPages);

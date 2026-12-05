@@ -28,6 +28,7 @@ public class SpecialMenusController(AppDbContext db) : ControllerBase
                     {
                         link.Product.Id, link.Product.Name, link.Product.ArabicName,
                         link.Product.Price, link.Product.ImagePath,
+                        MaxDiscount = link.Product.Discounts.Max(d => (decimal?)d.Discount.Percentage),
                     })
                     .ToList(),
             })
@@ -37,7 +38,7 @@ public class SpecialMenusController(AppDbContext db) : ControllerBase
         return menus
             .Select(m => new SpecialMenuDto(m.Id, m.Name, m.ArabicName, m.Priority,
                 m.Products
-                    .Select(p => new ProductCardDto(p.Id, p.Name, p.ArabicName, p.Price, MediaUrls.ToUrl(p.ImagePath)))
+                    .Select(p => ProductCards.Create(p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath, p.MaxDiscount))
                     .ToList()))
             .ToList();
     }

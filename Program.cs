@@ -1,5 +1,8 @@
 using backend.Common;
 using backend.Data;
+using backend.Features.Auth;
+using backend.Features.Customers;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 
@@ -17,7 +20,19 @@ builder.Services.AddDbContext<AppDbContext>(options => options
     .UseNpgsql(connectionString)
     .UseSnakeCaseNamingConvention());
 
-builder.Services.AddControllers();
+// Login, 2FA, session cookies, admin policy, CSRF, rate limiting — see Features/Auth/AuthSetup.cs.
+builder.Services.AddAppAuth();
+// Customer sign-in with phone + SMS code, remembered devices — see Features/Customers/CustomerAuth.cs.
+builder.Services.AddCustomerAuth(builder.Configuration, builder.Environment);
+
+builder.Services.AddControllers(options =>
+{
+    // Validation error keys use the JSON (camelCase) names, e.g. "arabicName", so the admin form can
+    // show each message under its field.
+    options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+    // Every POST / PUT / DELETE must carry the anti-forgery token.
+    options.AddCsrfValidation();
+});
 builder.Services.AddProblemDetails();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -29,7 +44,20 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
+// Product images live here (same layout as Django's MEDIA_ROOT); ImageStorage saves admin uploads into it.
+var mediaRoot = Path.GetFullPath(
+    builder.Configuration["Media:RootPath"] ?? "media", builder.Environment.ContentRootPath);
+builder.Services.AddSingleton(new ImageStorage(mediaRoot));
+
 var app = builder.Build();
+
+// `dotnet run -- create-admin <username>`: create an admin account from the server, then exit.
+// There is no sign-up page for admins.
+if (args is ["create-admin", var adminUserName])
+{
+    Environment.ExitCode = await AdminCommands.CreateAdminAsync(app.Services, adminUserName);
+    return;
+}
 
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();
@@ -43,8 +71,6 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 // Product images, served the same way Django served MEDIA_URL.
-var mediaRoot = Path.GetFullPath(
-    builder.Configuration["Media:RootPath"] ?? "media", builder.Environment.ContentRootPath);
 Directory.CreateDirectory(mediaRoot);
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -54,7 +80,9 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.UseCors();
 
+app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 
