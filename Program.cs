@@ -59,6 +59,13 @@ if (args is ["create-admin", var adminUserName])
     return;
 }
 
+// `dotnet run -- reset-admin <username>`: new password + 2FA set up again (forgotten password / lost codes).
+if (args is ["reset-admin", var resetUserName])
+{
+    Environment.ExitCode = await AdminCommands.ResetAdminAsync(app.Services, resetUserName);
+    return;
+}
+
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();
 app.UseStatusCodePages();

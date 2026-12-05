@@ -49,6 +49,61 @@ public static class AdminCommands
         return 0;
     }
 
+    /// <summary>
+    /// For a forgotten password or a lost authenticator / recovery codes:
+    ///
+    ///   dotnet run -- reset-admin &lt;username&gt;
+    ///
+    /// Sets a new password, turns 2FA off (old authenticator key and recovery codes stop working),
+    /// unlocks the account and signs out old sessions. On the next login the admin sets up the
+    /// authenticator app again and gets new recovery codes.
+    /// </summary>
+    public static async Task<int> ResetAdminAsync(IServiceProvider services, string userName)
+    {
+        using var scope = services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+
+        var user = await users.FindByNameAsync(userName);
+        if (user is null || !await users.IsInRoleAsync(user, Roles.Admin))
+        {
+            Console.Error.WriteLine($"No admin named '{userName}' was found.");
+            return 1;
+        }
+
+        var password = ReadPassword("New password (at least 12 characters): ");
+        if (password != ReadPassword("Repeat new password: "))
+        {
+            Console.Error.WriteLine("The passwords don't match. Nothing was changed.");
+            return 1;
+        }
+
+        // 1. New password. Checked against the password rules first; if it fails, nothing else changes.
+        var resetToken = await users.GeneratePasswordResetTokenAsync(user);
+        var reset = await users.ResetPasswordAsync(user, resetToken, password);
+        if (!reset.Succeeded)
+        {
+            foreach (var error in reset.Errors) Console.Error.WriteLine(error.Description);
+            Console.Error.WriteLine("Nothing was changed.");
+            return 1;
+        }
+
+        // 2. Turn 2FA off and replace the authenticator key, so the old app entry and old recovery codes are useless.
+        await users.SetTwoFactorEnabledAsync(user, false);
+        await users.ResetAuthenticatorKeyAsync(user);
+        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0); // 0 codes = remove all old ones
+
+        // 3. Unlock the account in case wrong attempts locked it.
+        await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user);
+
+        // 4. Sign out every old session (cookies are checked against the security stamp).
+        await users.UpdateSecurityStampAsync(user);
+
+        Console.WriteLine($"Admin '{userName}' was reset. Log in at /admin/login with the new password,");
+        Console.WriteLine("then set up the authenticator app again and save the new recovery codes.");
+        return 0;
+    }
+
     /// <summary>Reads a line without showing it. Falls back to a plain line when input is piped.</summary>
     private static string ReadPassword(string prompt)
     {
