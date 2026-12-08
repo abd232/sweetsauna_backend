@@ -417,12 +417,6 @@ namespace backend.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<string>("Address")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("address");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -455,6 +449,57 @@ namespace backend.Data.Migrations
                         .HasDatabaseName("ix_customers_phone_number");
 
                     b.ToTable("customers", (string)null);
+                });
+
+            modelBuilder.Entity("backend.Data.Entities.CustomerAddress", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("CustomerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("customer_id");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("label");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_addresses");
+
+                    b.HasIndex(new[] { "CustomerId" }, "ByCustomer")
+                        .HasDatabaseName("ix_customer_addresses_customer_id");
+
+                    b.HasIndex(new[] { "CustomerId" }, "OneDefault")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customer_addresses_one_default")
+                        .HasFilter("is_default");
+
+                    b.ToTable("customer_addresses", (string)null);
                 });
 
             modelBuilder.Entity("backend.Data.Entities.CustomerDevice", b =>
@@ -1081,6 +1126,18 @@ namespace backend.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("backend.Data.Entities.CustomerAddress", b =>
+                {
+                    b.HasOne("backend.Data.Entities.Customer", "Customer")
+                        .WithMany("Addresses")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_addresses_customers_customer_id");
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("backend.Data.Entities.CustomerDevice", b =>
                 {
                     b.HasOne("backend.Data.Entities.Customer", "Customer")
@@ -1216,6 +1273,8 @@ namespace backend.Data.Migrations
 
             modelBuilder.Entity("backend.Data.Entities.Customer", b =>
                 {
+                    b.Navigation("Addresses");
+
                     b.Navigation("CartItems");
 
                     b.Navigation("Devices");

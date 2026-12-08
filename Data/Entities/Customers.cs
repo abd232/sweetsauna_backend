@@ -12,17 +12,41 @@ public class Customer : ITimestamped
     /// <summary>Normalized local mobile number: 10 digits starting with 05 (see PhoneNumbers).</summary>
     public string PhoneNumber { get; set; } = "";
 
-    public string Address { get; set; } = "";
-
     /// <summary>True once the phone number was confirmed with an SMS code.</summary>
     public bool IsVerified { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    public List<CustomerAddress> Addresses { get; set; } = [];
     public List<CustomerDevice> Devices { get; set; } = [];
     public List<CartItem> CartItems { get; set; } = [];
     public List<Order> Orders { get; set; } = [];
+}
+
+/// <summary>
+/// A delivery address saved by a customer ("البيت", "العمل"…). One of them is the main one (IsDefault);
+/// the database allows only one main address per customer.
+/// Orders copy the address text when placed, so editing or deleting an address never changes old orders.
+/// </summary>
+public class CustomerAddress : ITimestamped
+{
+    public const int MaxPerCustomer = 10;
+
+    public long Id { get; set; }
+    public long CustomerId { get; set; }
+    public Customer Customer { get; set; } = null!;
+
+    /// <summary>Short name shown in the dropdown, e.g. "البيت".</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>The address itself (city, street, building…).</summary>
+    public string Text { get; set; } = "";
+
+    public bool IsDefault { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
 }
 
 /// <summary>

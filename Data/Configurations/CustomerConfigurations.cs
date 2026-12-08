@@ -10,8 +10,22 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     {
         b.Property(x => x.Name).HasMaxLength(100);
         b.Property(x => x.PhoneNumber).HasMaxLength(10);
-        b.Property(x => x.Address).HasMaxLength(300);
         b.HasIndex(x => x.PhoneNumber).IsUnique(); // one account per number
+    }
+}
+
+public class CustomerAddressConfiguration : IEntityTypeConfiguration<CustomerAddress>
+{
+    public void Configure(EntityTypeBuilder<CustomerAddress> b)
+    {
+        b.Property(x => x.Label).HasMaxLength(50);
+        b.Property(x => x.Text).HasMaxLength(300);
+        b.HasOne(x => x.Customer).WithMany(c => c.Addresses).HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+        // At most one main address per customer (PostgreSQL partial unique index).
+        b.HasIndex(x => x.CustomerId, "OneDefault").IsUnique().HasFilter("is_default")
+            .HasDatabaseName("ix_customer_addresses_one_default");
+        b.HasIndex(x => x.CustomerId, "ByCustomer") // "this customer's addresses"
+            .HasDatabaseName("ix_customer_addresses_customer_id");
     }
 }
 

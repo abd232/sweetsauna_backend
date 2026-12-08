@@ -20,8 +20,10 @@ namespace backend.Features.Customers;
 ///                                                    → { next: "details" } new number: ask name + address
 ///   POST /api/customer/register  {name, address}      → signed in (new customers, after verify)
 ///   GET  /api/customer/me                             → { isSignedIn, name, phoneNumber, address }
-///   PUT  /api/customer/me        {name, address}
+///   PUT  /api/customer/me        {name}                (addresses: see AddressesController)
 ///   POST /api/customer/logout                         → forgets this device
+///   GET  /api/customer/devices                        → [{ id, userAgent, createdAt, lastSeenAt, isCurrent }]
+///   POST /api/customer/logout-all                     → forgets every device of this customer
 ///
 /// Messages are in Arabic (they're shown to shoppers).
 /// </summary>
@@ -45,6 +47,7 @@ public class CustomersController(
     public sealed record StartRequest(string? PhoneNumber);
     public sealed record VerifyRequest(string? PhoneNumber, string? Code);
 
+    /// <summary>Sign-up details: name + the first address (saved as the main address).</summary>
     public sealed class DetailsRequest
     {
         [Required(ErrorMessage = "الاسم مطلوب.")]
@@ -56,6 +59,14 @@ public class CustomersController(
         public string Address { get; set; } = "";
     }
 
+    /// <summary>"حسابي" page: only the name (addresses have their own API, see AddressesController).</summary>
+    public sealed class NameRequest
+    {
+        [Required(ErrorMessage = "الاسم مطلوب.")]
+        [MaxLength(100, ErrorMessage = "الاسم طويل جداً (100 حرف كحد أقصى).")]
+        public string Name { get; set; } = "";
+    }
+
     [HttpGet("me")]
     public async Task<IActionResult> Me(CancellationToken ct)
     {
@@ -63,7 +74,7 @@ public class CustomersController(
         if (current is null) return Ok(new { isSignedIn = false });
 
         var customer = await db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == current.Value.CustomerId, ct);
-        return customer is null ? Ok(new { isSignedIn = false }) : Ok(ToMe(customer));
+        return customer is null ? Ok(new { isSignedIn = false }) : Ok(await MeAsync(customer, ct));
     }
 
     /// <summary>Step 1: phone number → send an SMS code (or "done" if this device is already signed in with it).</summary>
@@ -172,7 +183,7 @@ public class CustomersController(
         customer.IsVerified = true;
         await SignInOnThisDevice(customer, ct);
         log.LogInformation("Customer {CustomerId} signed in on a new device", customer.Id);
-        return Ok(new { next = "done", me = ToMe(customer) });
+        return Ok(new { next = "done", me = await MeAsync(customer, ct) });
     }
 
     /// <summary>Step 3 (new customers only): name + address → account created and signed in.</summary>
@@ -193,8 +204,8 @@ public class CustomersController(
             {
                 PhoneNumber = phone,
                 Name = request.Name.Trim(),
-                Address = request.Address.Trim(),
                 IsVerified = true,
+                Addresses = [new CustomerAddress { Label = "الرئيسي", Text = request.Address.Trim(), IsDefault = true }],
             };
             db.Customers.Add(customer);
             await db.SaveChangesAsync(ct);
@@ -203,19 +214,19 @@ public class CustomersController(
 
         await SignInOnThisDevice(customer, ct);
         verifiedPhone.Clear(Response);
-        return Ok(new { next = "done", me = ToMe(customer) });
+        return Ok(new { next = "done", me = await MeAsync(customer, ct) });
     }
 
+    /// <summary>Change the name ("حسابي" page).</summary>
     [HttpPut("me")]
     [Authorize(Policy = CustomerAuth.Policy)]
-    public async Task<IActionResult> UpdateMe(DetailsRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateMe(NameRequest request, CancellationToken ct)
     {
         var ids = CustomerAuth.Ids(User)!.Value;
         var customer = await db.Customers.FirstAsync(c => c.Id == ids.CustomerId, ct);
         customer.Name = request.Name.Trim();
-        customer.Address = request.Address.Trim();
         await db.SaveChangesAsync(ct);
-        return Ok(ToMe(customer));
+        return Ok(await MeAsync(customer, ct));
     }
 
     /// <summary>Signs this device out (the device row is revoked, so the cookie can't be reused).</summary>
@@ -229,6 +240,40 @@ public class CustomersController(
                 .ExecuteUpdateAsync(s => s.SetProperty(d => d.RevokedAt, DateTime.UtcNow), ct);
         }
         await HttpContext.SignOutAsync(CustomerAuth.Scheme);
+        return NoContent();
+    }
+
+    /// <summary>The phones/browsers where this customer is signed in (for the "حسابي" page).</summary>
+    [HttpGet("devices")]
+    [Authorize(Policy = CustomerAuth.Policy)]
+    public async Task<IActionResult> Devices(CancellationToken ct)
+    {
+        var ids = CustomerAuth.Ids(User)!.Value;
+        var devices = await db.CustomerDevices.AsNoTracking()
+            .Where(d => d.CustomerId == ids.CustomerId && d.RevokedAt == null)
+            .OrderByDescending(d => d.LastSeenAt)
+            .Select(d => new
+            {
+                id = d.Id,
+                userAgent = d.UserAgent,
+                createdAt = d.CreatedAt,
+                lastSeenAt = d.LastSeenAt,
+                isCurrent = d.Id == ids.DeviceId,
+            })
+            .ToListAsync(ct);
+        return Ok(devices);
+    }
+
+    /// <summary>Signs out every device of this customer (including this one).</summary>
+    [HttpPost("logout-all")]
+    [Authorize(Policy = CustomerAuth.Policy)]
+    public async Task<IActionResult> LogoutAll(CancellationToken ct)
+    {
+        var ids = CustomerAuth.Ids(User)!.Value;
+        var count = await db.CustomerDevices.Where(d => d.CustomerId == ids.CustomerId && d.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.RevokedAt, DateTime.UtcNow), ct);
+        await HttpContext.SignOutAsync(CustomerAuth.Scheme);
+        log.LogInformation("Customer {CustomerId} signed out of {Count} devices", ids.CustomerId, count);
         return NoContent();
     }
 
@@ -263,8 +308,15 @@ public class CustomersController(
     private static string Hash(string salt, string code) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{salt}:{code}")));
 
-    private static object ToMe(Customer c) =>
-        new { isSignedIn = true, name = c.Name, phoneNumber = c.PhoneNumber, address = c.Address };
+    /// <summary>The "me" answer. `address` is the main address text ("" if the customer deleted all of them).</summary>
+    private async Task<object> MeAsync(Customer c, CancellationToken ct)
+    {
+        var address = await db.CustomerAddresses.AsNoTracking()
+            .Where(a => a.CustomerId == c.Id && a.IsDefault)
+            .Select(a => a.Text)
+            .FirstOrDefaultAsync(ct);
+        return new { isSignedIn = true, name = c.Name, phoneNumber = c.PhoneNumber, address = address ?? "" };
+    }
 
     private ObjectResult FieldError(string field, string message, int status = StatusCodes.Status400BadRequest)
     {

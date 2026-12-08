@@ -32,7 +32,9 @@ public class AdminCustomersController(AppDbContext db, ILogger<AdminCustomersCon
         var blocked = db.BlockedPhoneNumbers.Select(b => b.PhoneNumber);
         return await db.Customers.AsNoTracking().OrderBy(c => c.Id)
             .Select(c => new AdminUserDto(
-                c.Id, c.Name, c.PhoneNumber, c.Address, c.IsVerified,
+                c.Id, c.Name, c.PhoneNumber,
+                c.Addresses.Where(a => a.IsDefault).Select(a => a.Text).FirstOrDefault() ?? "", // main address
+                c.IsVerified,
                 blocked.Contains(c.PhoneNumber), c.Orders.Count, c.CreatedAt))
             .ToListAsync(ct);
     }

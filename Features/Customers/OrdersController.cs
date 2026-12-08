@@ -8,7 +8,7 @@ namespace backend.Features.Customers;
 
 /// <summary>
 /// The signed-in shopper's orders.
-///   POST /api/orders   place an order from the server cart (prices from the server), then empty the cart
+///   POST /api/orders   {addressId}  place an order from the server cart (prices from the server), then empty the cart
 ///   GET  /api/orders   my orders, newest first
 /// </summary>
 [ApiController]
@@ -34,13 +34,22 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
         return orders.Select(ToDto).ToList();
     }
 
+    /// <summary>Which saved address to deliver to (chosen in the cart).</summary>
+    public sealed record PlaceOrderRequest(long? AddressId);
+
     [HttpPost]
-    public async Task<ActionResult<OrderDto>> Place(CancellationToken ct)
+    public async Task<ActionResult<OrderDto>> Place(PlaceOrderRequest request, CancellationToken ct)
     {
         var customer = await db.Customers.FirstAsync(c => c.Id == CustomerId, ct);
         var cart = await CartController.LoadCart(db, customer.Id, ct);
         if (cart.Items.Count == 0)
             return BadRequest(new ProblemDetails { Title = "السلة فارغة." });
+
+        // Only one of this customer's own addresses.
+        var address = await db.CustomerAddresses.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == request.AddressId && a.CustomerId == customer.Id, ct);
+        if (address is null)
+            return BadRequest(new ProblemDetails { Title = "اختر عنوان التوصيل." });
 
         var order = new Order
         {
@@ -49,7 +58,7 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
             // Copies: the order keeps these even if the customer or products change later.
             CustomerName = customer.Name,
             PhoneNumber = customer.PhoneNumber,
-            Address = customer.Address,
+            Address = address.Text, // the text is copied: editing/deleting the address later doesn't change this order
             Total = cart.Total,
             Items = cart.Items.Select(i => new OrderItem
             {
