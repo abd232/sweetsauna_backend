@@ -3,6 +3,7 @@ namespace backend.Features.Catalog;
 /// <summary>
 /// A product as shown on the shop's cards. DiscountPercentage/DiscountedPrice are null when the product
 /// has no discount; otherwise they come from the biggest discount linked to it (see ProductCards.Create).
+/// Stock: pieces left (0 = out of stock; the shop shows "متبقي n فقط" when it's low).
 /// </summary>
 public sealed record ProductCardDto(
     long Id,
@@ -11,7 +12,8 @@ public sealed record ProductCardDto(
     decimal Price,
     string? ImageUrl,
     decimal? DiscountPercentage,
-    decimal? DiscountedPrice);
+    decimal? DiscountedPrice,
+    int Stock);
 
 public sealed record CategoryDto(long Id, string Name, string? ArabicName, string Description);
 

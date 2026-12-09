@@ -126,8 +126,35 @@ public class AdminOrdersController(AppDbContext db) : AdminControllerBase
         var order = await db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct);
         if (order is null) return NotFound();
 
+        var wasCancelled = order.Status == OrderStatuses.Cancelled;
+        var isCancelled = request.Status == OrderStatuses.Cancelled;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Stock was taken when the order was placed:
+        //   cancelling gives it back; re-opening a cancelled order takes it again (if there's enough).
+        if (isCancelled && !wasCancelled)
+        {
+            await Stock.ReturnAsync(db, OrdersController.StockLines(order), ct);
+        }
+        else if (wasCancelled && !isCancelled)
+        {
+            var notEnough = await Stock.TryTakeAsync(db, OrdersController.StockLines(order), ct);
+            if (notEnough is not null)
+            {
+                await transaction.RollbackAsync(ct);
+                var left = await Stock.LeftAsync(db, notEnough.ProductId, ct);
+                return Conflict(new ProblemDetails
+                {
+                    Title = $"Not enough stock to re-open this order: {notEnough.Name} needs {notEnough.Quantity}, only {left} left.",
+                    Status = StatusCodes.Status409Conflict,
+                });
+            }
+        }
+
         order.Status = request.Status;
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return ToDto(order);
     }
 

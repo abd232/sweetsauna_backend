@@ -8,7 +8,8 @@ namespace backend.Features.Customers;
 
 /// <summary>
 /// The signed-in shopper's orders.
-///   POST /api/orders   {addressId}  place an order from the server cart (prices from the server), then empty the cart
+///   POST /api/orders   {addressId}  place an order from the server cart (prices from the server), take the stock,
+///                                   then empty the cart. Not enough stock → 409 with an Arabic message, nothing changes.
 ///   GET  /api/orders   my orders, newest first
 /// </summary>
 [ApiController]
@@ -71,6 +72,19 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Take the stock first. Not enough of something → undo everything (nothing taken, no order).
+        var notEnough = await Stock.TryTakeAsync(db, StockLines(order), ct);
+        if (notEnough is not null)
+        {
+            await transaction.RollbackAsync(ct);
+            var left = await Stock.LeftAsync(db, notEnough.ProductId, ct);
+            var message = left == 0
+                ? $"نفدت كمية «{notEnough.Name}». احذفه من السلة لإكمال الطلب."
+                : $"الكمية المتوفرة من «{notEnough.Name}» هي {left} فقط. عدّل السلة.";
+            return Conflict(new ProblemDetails { Title = message, Status = StatusCodes.Status409Conflict });
+        }
+
         db.Orders.Add(order);
         await db.SaveChangesAsync(ct);
         await db.CartItems.Where(i => i.CustomerId == customer.Id).ExecuteDeleteAsync(ct);
@@ -79,6 +93,12 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
         log.LogInformation("Order {OrderId} placed by customer {CustomerId}, total {Total}", order.Id, customer.Id, order.Total);
         return CreatedAtAction(nameof(List), null, ToDto(order));
     }
+
+    /// <summary>The order's products as stock lines (items whose product was deleted are skipped).</summary>
+    internal static List<Stock.Line> StockLines(Order o) =>
+        o.Items.Where(i => i.ProductId is not null)
+            .Select(i => new Stock.Line(i.ProductId!.Value, i.Quantity, i.ProductArabicName ?? i.ProductName))
+            .ToList();
 
     internal static OrderDto ToDto(Order o) => new(
         o.Id, o.Status, o.CreatedAt, o.Total, o.CustomerName, o.PhoneNumber, o.Address,

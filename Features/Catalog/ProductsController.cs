@@ -34,13 +34,13 @@ public class ProductsController(AppDbContext db) : ControllerBase
             .Take(ProductQuery.PageSize)
             .Select(p => new
             {
-                p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath,
+                p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath, p.Quantity,
                 MaxDiscount = p.Discounts.Max(d => (decimal?)d.Discount.Percentage),
             })
             .ToListAsync(ct);
 
         var items = rows
-            .Select(p => ProductCards.Create(p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath, p.MaxDiscount))
+            .Select(p => ProductCards.Create(p.Id, p.Name, p.ArabicName, p.Price, p.ImagePath, p.MaxDiscount, p.Quantity))
             .ToList();
 
         return new PagedResponse<ProductCardDto>(items, page, ProductQuery.PageSize, totalCount, totalPages);

@@ -48,14 +48,19 @@ public static class ProductQuery
         return products;
     }
 
-    public static IQueryable<Product> ApplySort(this IQueryable<Product> products, string? sort) => sort switch
+    /// <summary>Out-of-stock products always come last, then the chosen sort.</summary>
+    public static IQueryable<Product> ApplySort(this IQueryable<Product> products, string? sort)
     {
-        Sorts.Newest => products.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id),
-        Sorts.LowToHigh => products.OrderBy(p => p.Price).ThenBy(p => p.Id),
-        Sorts.HighToLow => products.OrderByDescending(p => p.Price).ThenBy(p => p.Id),
-        // Django left this unordered; use a stable order so pagination is deterministic.
-        _ => products.OrderBy(p => p.Id),
-    };
+        var inStockFirst = products.OrderBy(p => p.Quantity <= 0); // false (in stock) sorts before true
+        return sort switch
+        {
+            Sorts.Newest => inStockFirst.ThenByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id),
+            Sorts.LowToHigh => inStockFirst.ThenBy(p => p.Price).ThenBy(p => p.Id),
+            Sorts.HighToLow => inStockFirst.ThenByDescending(p => p.Price).ThenBy(p => p.Id),
+            // Django left this unordered; use a stable order so pagination is deterministic.
+            _ => inStockFirst.ThenBy(p => p.Id),
+        };
+    }
 
     private static string EscapeLike(string value) =>
         value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
