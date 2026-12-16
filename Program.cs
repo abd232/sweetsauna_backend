@@ -2,6 +2,7 @@ using backend.Common;
 using backend.Data;
 using backend.Features.Auth;
 using backend.Features.Customers;
+using backend.Features.Shop;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -48,6 +49,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 var mediaRoot = Path.GetFullPath(
     builder.Configuration["Media:RootPath"] ?? "media", builder.Environment.ContentRootPath);
 builder.Services.AddSingleton(new ImageStorage(mediaRoot));
+
+// WhatsApp number + public site address (appsettings "Shop") — see Features/Shop/ShopOptions.cs.
+builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection(ShopOptions.Section));
 
 var app = builder.Build();
 

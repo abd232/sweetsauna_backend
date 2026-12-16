@@ -45,4 +45,14 @@ public class ProductsController(AppDbContext db) : ControllerBase
 
         return new PagedResponse<ProductCardDto>(items, page, ProductQuery.PageSize, totalCount, totalPages);
     }
+
+    /// <summary>One product for its own page (/product/:id). Price, discount and stock work like the cards.</summary>
+    [HttpGet("{id:long}")]
+    [ProducesResponseType<ProductDetailDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductDetailDto>> Get(long id, CancellationToken ct)
+    {
+        var product = await ProductDetails.FindAsync(db, id, ct);
+        return product is null ? NotFound() : product;
+    }
 }

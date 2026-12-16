@@ -15,6 +15,18 @@ public sealed record ProductCardDto(
     decimal? DiscountedPrice,
     int Stock);
 
+/// <summary>One product for its own page (/product/:id): the same fields as the card, plus the description.</summary>
+public sealed record ProductDetailDto(
+    long Id,
+    string Name,
+    string? ArabicName,
+    decimal Price,
+    string? ImageUrl,
+    decimal? DiscountPercentage,
+    decimal? DiscountedPrice,
+    int Stock,
+    string Description);
+
 public sealed record CategoryDto(long Id, string Name, string? ArabicName, string Description);
 
 public sealed record TagDto(long Id, string Name, string? ArabicName);
