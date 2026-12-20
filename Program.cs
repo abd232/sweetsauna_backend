@@ -70,6 +70,13 @@ if (args is ["reset-admin", var resetUserName])
     return;
 }
 
+// `dotnet run -- shrink-images`: shrink the product images uploaded before uploads were shrunk automatically.
+if (args is ["shrink-images"])
+{
+    Environment.ExitCode = await backend.Features.Admin.ShrinkImagesCommand.RunAsync(app.Services);
+    return;
+}
+
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
