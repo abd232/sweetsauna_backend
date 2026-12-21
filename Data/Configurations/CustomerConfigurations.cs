@@ -82,6 +82,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         b.Property(x => x.CustomerName).HasMaxLength(100);
         b.Property(x => x.PhoneNumber).HasMaxLength(10);
         b.Property(x => x.Address).HasMaxLength(300);
+        b.Property(x => x.Note).HasMaxLength(300); // = OrdersController.NoteMaxLength
         b.Property(x => x.Total).HasPrecision(10, 2);
         // Orders are records: a customer with orders can't be deleted by accident.
         b.HasOne(x => x.Customer).WithMany(c => c.Orders).HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);

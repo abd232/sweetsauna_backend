@@ -8,7 +8,7 @@ namespace backend.Features.Customers;
 
 /// <summary>
 /// The signed-in shopper's orders.
-///   POST /api/orders   {addressId}  place an order from the server cart (prices from the server), take the stock,
+///   POST /api/orders   {addressId, note?}  place an order from the server cart (prices from the server), take the stock,
 ///                                   then empty the cart. Not enough stock → 409 with an Arabic message, nothing changes.
 ///   GET  /api/orders   my orders, newest first
 /// </summary>
@@ -21,7 +21,9 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
 
     public sealed record OrderDto(
         long Id, string Status, DateTime CreatedAt, decimal Total,
-        string CustomerName, string PhoneNumber, string Address, IReadOnlyList<OrderItemDto> Items);
+        string CustomerName, string PhoneNumber, string Address, string? Note, IReadOnlyList<OrderItemDto> Items);
+
+    public const int NoteMaxLength = 300;
 
     private long CustomerId => CustomerAuth.Ids(User)!.Value.CustomerId;
 
@@ -35,8 +37,8 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
         return orders.Select(ToDto).ToList();
     }
 
-    /// <summary>Which saved address to deliver to (chosen in the cart).</summary>
-    public sealed record PlaceOrderRequest(long? AddressId);
+    /// <summary>Which saved address to deliver to (chosen in the cart), and an optional note.</summary>
+    public sealed record PlaceOrderRequest(long? AddressId, string? Note);
 
     [HttpPost]
     public async Task<ActionResult<OrderDto>> Place(PlaceOrderRequest request, CancellationToken ct)
@@ -52,6 +54,10 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
         if (address is null)
             return BadRequest(new ProblemDetails { Title = "اختر عنوان التوصيل." });
 
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note?.Length > NoteMaxLength)
+            return BadRequest(new ProblemDetails { Title = $"الملاحظة طويلة جداً (الحد {NoteMaxLength} حرفاً)." });
+
         var order = new Order
         {
             CustomerId = customer.Id,
@@ -60,6 +66,7 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
             CustomerName = customer.Name,
             PhoneNumber = customer.PhoneNumber,
             Address = address.Text, // the text is copied: editing/deleting the address later doesn't change this order
+            Note = note,
             Total = cart.Total,
             Items = cart.Items.Select(i => new OrderItem
             {
@@ -101,7 +108,7 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
             .ToList();
 
     internal static OrderDto ToDto(Order o) => new(
-        o.Id, o.Status, o.CreatedAt, o.Total, o.CustomerName, o.PhoneNumber, o.Address,
+        o.Id, o.Status, o.CreatedAt, o.Total, o.CustomerName, o.PhoneNumber, o.Address, o.Note,
         o.Items.OrderBy(i => i.Id)
             .Select(i => new OrderItemDto(i.ProductId, i.ProductName, i.ProductArabicName, i.UnitPrice, i.Quantity))
             .ToList());

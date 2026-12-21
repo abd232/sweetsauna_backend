@@ -609,6 +609,11 @@ namespace backend.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("customer_name");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
                         .HasMaxLength(10)

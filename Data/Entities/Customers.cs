@@ -129,6 +129,8 @@ public class Order : ITimestamped
     public string CustomerName { get; set; } = "";
     public string PhoneNumber { get; set; } = "";
     public string Address { get; set; } = "";
+    /// <summary>Optional note from the shopper ("size L please", "deliver after 5"…), max 300 characters.</summary>
+    public string? Note { get; set; }
     public decimal Total { get; set; }
 
     public DateTime CreatedAt { get; set; }

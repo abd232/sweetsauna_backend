@@ -103,7 +103,7 @@ public class AdminOrdersController(AppDbContext db) : AdminControllerBase
 {
     public sealed record AdminOrderDto(
         long Id, long UserId, string Status, DateTime CreatedAt, decimal Total,
-        string CustomerName, string PhoneNumber, string Address,
+        string CustomerName, string PhoneNumber, string Address, string? Note,
         IReadOnlyList<OrdersController.OrderItemDto> Items);
 
     [HttpGet]
@@ -162,6 +162,6 @@ public class AdminOrdersController(AppDbContext db) : AdminControllerBase
     {
         var dto = OrdersController.ToDto(o);
         return new AdminOrderDto(o.Id, o.CustomerId, dto.Status, dto.CreatedAt, dto.Total,
-            dto.CustomerName, dto.PhoneNumber, dto.Address, dto.Items);
+            dto.CustomerName, dto.PhoneNumber, dto.Address, dto.Note, dto.Items);
     }
 }
