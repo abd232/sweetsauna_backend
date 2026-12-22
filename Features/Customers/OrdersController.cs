@@ -11,6 +11,7 @@ namespace backend.Features.Customers;
 ///   POST /api/orders   {addressId, note?}  place an order from the server cart (prices from the server), take the stock,
 ///                                   then empty the cart. Not enough stock → 409 with an Arabic message, nothing changes.
 ///   GET  /api/orders   my orders, newest first
+///   POST /api/orders/{id}/cancel   cancel my own order while it's still pending; the stock goes back
 /// </summary>
 [ApiController]
 [Route("api/orders")]
@@ -99,6 +100,40 @@ public class OrdersController(AppDbContext db, ILogger<OrdersController> log) : 
 
         log.LogInformation("Order {OrderId} placed by customer {CustomerId}, total {Total}", order.Id, customer.Id, order.Total);
         return CreatedAtAction(nameof(List), null, ToDto(order));
+    }
+
+    [HttpPost("{id:long}/cancel")]
+    public async Task<ActionResult<OrderDto>> Cancel(long id, CancellationToken ct)
+    {
+        // Only this customer's own order (someone else's → 404, as if it doesn't exist).
+        var order = await db.Orders.Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == CustomerId, ct);
+        if (order is null) return NotFound();
+
+        if (order.Status == OrderStatuses.Cancelled)
+            return Conflict(new ProblemDetails { Title = "هذا الطلب ملغي بالفعل.", Status = StatusCodes.Status409Conflict });
+        if (order.Status != OrderStatuses.Pending)
+            return Conflict(new ProblemDetails { Title = "لا يمكن إلغاء الطلب بعد شحنه.", Status = StatusCodes.Status409Conflict });
+
+        // Change the status and give the stock back together: both are saved, or neither.
+        // "WHERE status = pending" makes sure the admin didn't ship it a moment ago.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var changed = await db.Orders
+            .Where(o => o.Id == order.Id && o.Status == OrderStatuses.Pending)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.Status, OrderStatuses.Cancelled)
+                .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), ct);
+        if (changed == 0)
+        {
+            await transaction.RollbackAsync(ct);
+            return Conflict(new ProblemDetails { Title = "لا يمكن إلغاء الطلب بعد شحنه.", Status = StatusCodes.Status409Conflict });
+        }
+        await Stock.ReturnAsync(db, StockLines(order), ct);
+        await transaction.CommitAsync(ct);
+        order.Status = OrderStatuses.Cancelled;
+
+        log.LogInformation("Order {OrderId} cancelled by customer {CustomerId}", order.Id, order.CustomerId);
+        return ToDto(order);
     }
 
     /// <summary>The order's products as stock lines (items whose product was deleted are skipped).</summary>
